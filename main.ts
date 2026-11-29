@@ -19,7 +19,7 @@ import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier } from './vendor/makefun-board.ts';
-import { boardIssue, buildRadar, dataScript, parseSnapshot } from './lib/model.ts';
+import { boardIssue, buildAudit, buildRadar, dataScript, parseSnapshot } from './lib/model.ts';
 
 /** Where this file lives: dashboard/ and screenshots/ sit beside it. */
 const ROOT = dirname(fileURLToPath(import.meta.url));
@@ -49,6 +49,7 @@ function copyTree(from: string, to: string): void {
 function main(): void {
   const snapshot = parseSnapshot(readFileSync(inputPath(process.argv.slice(2)), 'utf8'));
   const { board, radar } = buildRadar(snapshot);
+  radar.audit = buildAudit(snapshot, board, radar);
   const issue = boardIssue(board, snapshot);
   if (issue !== null) throw new Error(`the board is not one the gate will take: ${issue}`);
 
