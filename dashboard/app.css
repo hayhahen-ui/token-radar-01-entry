@@ -1,403 +1,370 @@
-/* Token Radar 2 — the dashboard's stylesheet.
- *
- * A plain page, no framework: a warm off-white canvas, one dark-green accent for
- * the radar's mark, its value bars and its status dots, and white panels for the
- * board. Every class here is one dashboard/app.js emits; nothing else is styled. */
-
 :root {
-  --paper: #f5f5f2;
-  --panel: #ffffff;
-  --ink: #1d1d1a;
-  --muted: #6e6e66;
-  --line: #e3e2dc;
-  --line-soft: #efeee9;
-  --green: #166534;
-  --green-soft: #eaf3ec;
-  --red: #b91c1c;
-  --radius: 12px;
+--paper:#f5f5f2;
+--panel:#ffffff;
+--ink:#1d1d1a;
+--muted:#6e6e66;
+--line:#e3e2dc;
+--line-soft:#efeee9;
+--green:#166534;
+--green-soft:#eaf3ec;
+--red:#b91c1c;
+--radius:12px;
 }
-
 * { box-sizing: border-box; }
-
 body {
-  margin: 0;
-  background: var(--paper);
-  color: var(--ink);
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  font-size: 15px;
-  line-height: 1.5;
+margin:0;
+background:var(--paper);
+color:var(--ink);
+font-family:ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+font-size:15px;
+line-height:1.5;
 }
-
 h1, h2, h3 { line-height: 1.2; margin: 0; }
 p { margin: 0; }
 button { font: inherit; cursor: pointer; }
 input, select { font: inherit; }
 a { color: var(--green); }
-
 :focus-visible {
-  outline: 2px solid var(--green);
-  outline-offset: 2px;
+outline:2px solid var(--green);
+outline-offset:2px;
 }
-
-/* The page shell: one centred column, roomy at the edges. */
 .shell {
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: 28px 24px 72px;
+max-width:1280px;
+margin:0 auto;
+padding:28px 24px 72px;
 }
-
-/* The masthead: the radar's mark and name, the snapshot's facts at the right. */
 .top {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 24px;
-  flex-wrap: wrap;
-  padding-bottom: 20px;
+display:flex;
+align-items:baseline;
+justify-content:space-between;
+gap:24px;
+flex-wrap:wrap;
+padding-bottom:20px;
 }
 .brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+display:flex;
+align-items:center;
+gap:10px;
 }
 .mark {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--green);
-  flex: none;
+width:12px;
+height:12px;
+border-radius:50%;
+background:var(--green);
+flex:none;
 }
 .brand-name {
-  font-weight: 650;
-  letter-spacing: 0.01em;
+font-weight:650;
+letter-spacing:0.01em;
 }
 .top-meta {
-  display: flex;
-  gap: 18px;
-  flex-wrap: wrap;
-  color: var(--muted);
-  font-size: 13px;
+display:flex;
+gap:18px;
+flex-wrap:wrap;
+color:var(--muted);
+font-size:13px;
 }
-
-/* The lede: the headline and the story, the facts boxed at the right. */
 .lede {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
-  gap: 48px;
-  padding: 28px 0 32px;
-  border-top: 1px solid var(--line);
+display:grid;
+grid-template-columns:minmax(0, 1fr) 320px;
+gap:48px;
+padding:28px 0 32px;
+border-top:1px solid var(--line);
 }
 .lede h1 {
-  font-size: 32px;
-  font-weight: 750;
-  letter-spacing: -0.01em;
-  margin-bottom: 12px;
+font-size:32px;
+font-weight:750;
+letter-spacing:-0.01em;
+margin-bottom:12px;
 }
 .lede p {
-  color: var(--muted);
-  max-width: 56ch;
+color:var(--muted);
+max-width:56ch;
 }
 .facts {
-  border-left: 1px solid var(--line);
-  padding-left: 24px;
-  align-self: start;
+border-left:1px solid var(--line);
+padding-left:24px;
+align-self:start;
 }
 .fact {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 7px 0;
-  color: var(--muted);
-  font-size: 14px;
+display:flex;
+align-items:baseline;
+justify-content:space-between;
+gap:16px;
+padding:7px 0;
+color:var(--muted);
+font-size:14px;
 }
 .fact b {
-  color: var(--ink);
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+color:var(--ink);
+font-weight:650;
+font-variant-numeric:tabular-nums;
+white-space:nowrap;
 }
-
-/* The controls: search, two filters, the token tabs, the row count. */
 .controls {
-  display: flex;
-  align-items: flex-end;
-  gap: 16px;
-  flex-wrap: wrap;
-  padding-bottom: 20px;
+display:flex;
+align-items:flex-end;
+gap:16px;
+flex-wrap:wrap;
+padding-bottom:20px;
 }
 .field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+display:flex;
+flex-direction:column;
+gap:6px;
 }
 .field label,
 .field .sub {
-  color: var(--muted);
-  font-size: 13px;
+color:var(--muted);
+font-size:13px;
 }
 .field input[type="search"],
 .field select {
-  padding: 9px 12px;
-  border: 1px solid #cfcec6;
-  border-radius: 8px;
-  background: var(--panel);
-  color: var(--ink);
-  min-width: 0;
+padding:9px 12px;
+border:1px solid #cfcec6;
+border-radius:8px;
+background:var(--panel);
+color:var(--ink);
+min-width:0;
 }
 .field input[type="search"] { width: 280px; max-width: 100%; }
 .field select { max-width: 220px; }
 .field input[type="checkbox"] { width: 20px; height: 20px; margin: 9px 0; accent-color: #166534; }
 .tabs {
-  display: flex;
-  border: 1px solid #cfcec6;
-  border-radius: 8px;
-  overflow: hidden;
-  background: var(--panel);
+display:flex;
+border:1px solid #cfcec6;
+border-radius:8px;
+overflow:hidden;
+background:var(--panel);
 }
 .tabs button {
-  padding: 9px 16px;
-  border: 0;
-  background: var(--panel);
-  color: var(--ink);
+padding:9px 16px;
+border:0;
+background:var(--panel);
+color:var(--ink);
 }
 .tabs button[aria-pressed="true"] {
-  background: var(--ink);
-  color: #fff;
+background:var(--ink);
+color:#fff;
 }
 .count {
-  margin-left: auto;
-  color: var(--muted);
-  font-size: 13px;
-  padding-bottom: 10px;
+margin-left:auto;
+color:var(--muted);
+font-size:13px;
+padding-bottom:10px;
 }
-
-/* A panel: the board's white card, the model's and the empty state's too. */
 .panel {
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  overflow: hidden;
+background:var(--panel);
+border:1px solid var(--line);
+border-radius:var(--radius);
+overflow:hidden;
 }
 .panel + .panel { margin-top: 24px; }
-
-/* The tables: roomy rows, tabular figures, a green bar for implied value. */
 .table-wrap { overflow-x: auto; }
 table {
-  width: 100%;
-  border-collapse: collapse;
+width:100%;
+border-collapse:collapse;
 }
 caption {
-  padding: 12px 16px 4px;
-  color: var(--muted);
-  font-size: 13px;
-  text-align: center;
+padding:12px 16px 4px;
+color:var(--muted);
+font-size:13px;
+text-align:center;
 }
 th, td {
-  padding: 12px 14px;
-  text-align: left;
-  vertical-align: middle;
-  border-bottom: 1px solid var(--line-soft);
+padding:12px 14px;
+text-align:left;
+vertical-align:middle;
+border-bottom:1px solid var(--line-soft);
 }
 thead th {
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  white-space: nowrap;
+color:var(--muted);
+font-size:12px;
+font-weight:600;
+letter-spacing:0.02em;
+white-space:nowrap;
 }
 thead th button {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  letter-spacing: inherit;
+padding:0;
+border:0;
+background:none;
+color:inherit;
+font:inherit;
+letter-spacing:inherit;
 }
 tbody tr:last-child td { border-bottom: 0; }
 tbody tr:hover { background: #fafaf7; }
 tbody tr[data-selected="true"] { background: var(--green-soft); }
 tbody tr { cursor: pointer; }
-
 .num { font-variant-numeric: tabular-nums; }
 .pos { color: var(--green); }
 .neg { color: var(--red); }
-
 .name b {
-  display: block;
-  font-weight: 650;
+display:block;
+font-weight:650;
 }
 .name .sub {
-  display: block;
-  color: var(--muted);
-  font-size: 13px;
-  margin-top: 2px;
+display:block;
+color:var(--muted);
+font-size:13px;
+margin-top:2px;
 }
 .sub { color: var(--muted); }
-
 .implied {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 190px;
+display:flex;
+align-items:center;
+gap:10px;
+min-width:190px;
 }
 .bar {
-  width: 120px;
-  height: 6px;
-  flex: none;
-  border-radius: 3px;
-  background: #e8e8e2;
-  overflow: hidden;
+width:120px;
+height:6px;
+flex:none;
+border-radius:3px;
+background:#e8e8e2;
+overflow:hidden;
 }
 .bar i {
-  display: block;
-  height: 100%;
-  border-radius: 3px;
-  background: var(--green);
+display:block;
+height:100%;
+border-radius:3px;
+background:var(--green);
 }
 .status { white-space: nowrap; }
 .status::before {
-  content: "";
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  margin-right: 7px;
-  border-radius: 50%;
-  background: var(--green);
-  vertical-align: 1px;
+content:"";
+display:inline-block;
+width:8px;
+height:8px;
+margin-right:7px;
+border-radius:50%;
+background:var(--green);
+vertical-align:1px;
 }
-
-/* The empty state: one centred message and a way back to the full board. */
 .empty {
-  padding: 48px 24px;
-  text-align: center;
+padding:48px 24px;
+text-align:center;
 }
 .empty h2 { font-size: 20px; margin-bottom: 8px; }
 .empty p { color: var(--muted); margin-bottom: 20px; }
 .button {
-  display: inline-block;
-  padding: 9px 18px;
-  border: 1px solid #cfcec6;
-  border-radius: 8px;
-  background: var(--panel);
-  color: var(--ink);
+display:inline-block;
+padding:9px 18px;
+border:1px solid #cfcec6;
+border-radius:8px;
+background:var(--panel);
+color:var(--ink);
 }
 .button.primary {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: #fff;
+border-color:var(--ink);
+background:var(--ink);
+color:#fff;
 }
-
-/* The model section: the formula, the words, the multiples table. */
 .model { padding: 24px 28px 28px; }
 .model h2 { font-size: 20px; margin-bottom: 8px; }
 .model h3 { font-size: 15px; margin: 22px 0 8px; }
 .model p { color: var(--muted); }
 .model p + p { margin-top: 10px; }
 .formula {
-  margin: 16px 0;
-  padding: 14px 16px;
-  border-radius: 8px;
-  background: var(--paper);
-  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  font-size: 13px;
-  overflow-x: auto;
+margin:16px 0;
+padding:14px 16px;
+border-radius:8px;
+background:var(--paper);
+font-family:ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+font-size:13px;
+overflow-x:auto;
 }
 .mults td:first-child { font-weight: 600; }
-
-/* The detail drawer: a panel docked to the right edge, full height. */
 dialog.detail {
-  margin: 0 0 0 auto;
-  padding: 0;
-  width: min(540px, 94vw);
-  height: 100vh;
-  max-height: 100vh;
-  border: 0;
-  border-left: 1px solid var(--line);
-  background: var(--panel);
-  color: var(--ink);
-  box-shadow: -16px 0 40px rgba(20, 24, 20, 0.22);
+margin:0 0 0 auto;
+padding:0;
+width:min(540px, 94vw);
+height:100vh;
+max-height:100vh;
+border:0;
+border-left:1px solid var(--line);
+background:var(--panel);
+color:var(--ink);
+box-shadow:-16px 0 40px rgba(20, 24, 20, 0.22);
 }
 dialog.detail::backdrop { background: rgba(20, 24, 20, 0.42); }
 .detail-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 22px 26px 0;
+display:flex;
+align-items:flex-start;
+justify-content:space-between;
+gap:16px;
+padding:22px 26px 0;
 }
 .detail-head .brand-name {
-  display: block;
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 500;
-  margin-bottom: 6px;
+display:block;
+color:var(--muted);
+font-size:13px;
+font-weight:500;
+margin-bottom:6px;
 }
 .detail-head h2 {
-  font-size: 24px;
-  font-weight: 750;
-  letter-spacing: -0.01em;
+font-size:24px;
+font-weight:750;
+letter-spacing:-0.01em;
 }
 .detail-head .sub { margin-top: 6px; font-size: 13px; }
 .close {
-  flex: none;
-  padding: 7px 14px;
-  border: 1px solid #cfcec6;
-  border-radius: 8px;
-  background: var(--panel);
-  color: var(--ink);
+flex:none;
+padding:7px 14px;
+border:1px solid #cfcec6;
+border-radius:8px;
+background:var(--panel);
+color:var(--ink);
 }
 .detail-section {
-  padding: 20px 26px;
-  border-top: 1px solid var(--line-soft);
-  margin-top: 20px;
+padding:20px 26px;
+border-top:1px solid var(--line-soft);
+margin-top:20px;
 }
 .detail-section h3 {
-  font-size: 17px;
-  margin-bottom: 12px;
+font-size:17px;
+margin-bottom:12px;
 }
 .equation > div {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 7px 0;
-  border-bottom: 1px solid var(--line-soft);
-  color: var(--muted);
-  font-size: 14px;
+display:flex;
+align-items:baseline;
+justify-content:space-between;
+gap:16px;
+padding:7px 0;
+border-bottom:1px solid var(--line-soft);
+color:var(--muted);
+font-size:14px;
 }
 .equation > div:last-child { border-bottom: 0; }
 .equation b {
-  color: var(--ink);
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+color:var(--ink);
+font-weight:650;
+font-variant-numeric:tabular-nums;
+white-space:nowrap;
 }
 .detail-section > p {
-  color: var(--muted);
-  font-size: 14px;
-  margin-top: 14px;
+color:var(--muted);
+font-size:14px;
+margin-top:14px;
 }
 .steps {
-  margin: 0;
-  padding-left: 22px;
+margin:0;
+padding-left:22px;
 }
 .steps li { margin-bottom: 16px; }
 .steps li::marker { font-weight: 650; }
 .steps .cost {
-  display: block;
-  color: var(--muted);
-  font-size: 13px;
-  margin-top: 3px;
+display:block;
+color:var(--muted);
+font-size:13px;
+margin-top:3px;
 }
-
-/* Narrow screens: stack the lede, let the controls wrap, keep the table wide. */
 @media (max-width: 760px) {
-  .lede { grid-template-columns: 1fr; gap: 20px; }
-  .lede h1 { font-size: 26px; }
-  .facts { border-left: 0; padding-left: 0; }
-  .field input[type="search"] { width: 100%; }
-  .count { margin-left: 0; }
-  .implied { min-width: 150px; }
-  .bar { width: 84px; }
+.lede { grid-template-columns: 1fr; gap: 20px; }
+.lede h1 { font-size: 26px; }
+.facts { border-left: 0; padding-left: 0; }
+.field input[type="search"] { width: 100%; }
+.count { margin-left: 0; }
+.implied { min-width: 150px; }
+.bar { width: 84px; }
 }

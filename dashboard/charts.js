@@ -1,19 +1,12 @@
-/* Charts and compare tray for Token Radar 4.
-   Drawn only from window.RADAR, the data the page already ships.
-   No network, no extra source: the top-10 chart, the category
-   breakdown and the value-against-size scatter recompute from the
-   same board rows, and the compare tray reads each protocol's farm
-   plan from the board file beside the page when it is there. Runs
-   after app.js renders the board, and re-attaches whenever the board
-   re-renders (sort, filter, tab). */
+/* Charts and compare tray. Drawn only from window.RADAR. */
 (function () {
   "use strict";
 
   var MAX_COMPARE = 3;
   var TOP_N = 10;
-  var CAT_N = 9; // top categories shown, the rest fold into "Other"
-  var selected = []; // slugs, in the order picked
-  var farmBySlug = null; // slug -> farm_steps, once the board file loads
+  var CAT_N = 9;
+  var selected = [];
+  var farmBySlug = null;
   var farmTried = false;
   var attachTimer = 0;
 
@@ -76,7 +69,6 @@
     return map;
   }
 
-  /* ---------- Top-10 chart: one SVG, bars sized by implied value ---------- */
   function top10Svg(top) {
     var max = top.length ? top[0].implied_value_usd : 1;
     var rowH = 31;
@@ -97,7 +89,6 @@
     return out.join("");
   }
 
-  /* ---------- Category breakdown: protocol count + summed implied value ---------- */
   function categoryRows(all) {
     var agg = {};
     all.forEach(function (r) {
@@ -127,11 +118,6 @@
     }).join("");
   }
 
-  /* ---------- Value against size: one log-log scatter of the whole board ----------
-     x is TVL, y is implied value, both on a log scale. The dashed line is the base
-     alone, implied = TVL x 0.25: a dot above it is lifted by category, growth,
-     maturity, chains and scale; a dot below it is discounted. The spread around the
-     line is the model, not the size. Watchlist rows are green, early rows grey. */
   function scatterSvg(all) {
     var W = 620, H = 330, L = 48, R = 10, T = 10, B = 30;
     var pw = W - L - R, ph = H - T - B;
@@ -154,7 +140,7 @@
       out.push('<line x1="' + L + '" y1="' + Y(p).toFixed(1) + '" x2="' + (L + pw) + '" y2="' + Y(p).toFixed(1) + '" class="cx-gridline"/>');
       out.push('<text x="' + (L - 6) + '" y="' + (Y(p).toFixed(1) + 4) + '" class="cx-axis cx-axis-y">' + esc(money(Math.pow(10, p))) + "</text>");
     }
-    // The base line, implied = TVL x 0.25, clipped to the plot.
+
     var b = Math.log10(0.25);
     var bx0 = x0, by0 = x0 + b;
     if (by0 < y0) { bx0 = y0 - b; by0 = y0; }
@@ -174,7 +160,6 @@
     return out.join("");
   }
 
-  /* ---------- Compare tray ---------- */
   function loadFarmSteps() {
     if (farmTried) return;
     farmTried = true;
@@ -190,7 +175,7 @@
         });
         renderTray();
       })
-      .catch(function () { /* farm plans stay in the detail view */ });
+      .catch(function () {  });
   }
 
   function metricRows(picked) {
@@ -235,7 +220,7 @@
     }).join("");
   }
 
-  var traySig = ""; // signature of what the tray last rendered; re-render only on change
+  var traySig = "";
 
   function renderTray() {
     var tray = $("#cx-compare");
@@ -256,7 +241,7 @@
     }
     loadFarmSteps();
     var sig = picked.map(function (r) { return r.slug; }).join(",") + "|" + (farmBySlug ? "1" : "0");
-    if (sig === traySig && tray.innerHTML) return; // already showing this selection
+    if (sig === traySig && tray.innerHTML) return;
     traySig = sig;
     var head = picked.map(function (r) {
       return "<th scope=\"col\">" + esc(r.name) + ' <span class="cx-sub">#' + r.rank + "</span></th>";
@@ -305,11 +290,6 @@
     renderTray();
   }
 
-  /* Attach a compare checkbox to every board row that has no token yet.
-     The board re-renders on sort, filter and tab switch, so this runs
-     after every render and only touches rows it has not marked yet.
-     The board table is picked by its header text, never by position:
-     the tray's own table sits earlier in the page and must not get one. */
   function boardTable() {
     var found = null;
     document.querySelectorAll("#board table").forEach(function (t) {
@@ -342,7 +322,7 @@
       Object.keys(map).forEach(function (slug) {
         if (map[slug].name === name) found = map[slug];
       });
-      if (!found) { tr.setAttribute("data-cx", "skip"); return; } // live-token row
+      if (!found) { tr.setAttribute("data-cx", "skip"); return; }
       tr.setAttribute("data-cx", "1");
       var td = document.createElement("td");
       td.className = "cx-cmp-cell";
@@ -361,9 +341,6 @@
     });
   }
 
-  /* The board re-renders its whole shell on sort, filter and tab switch,
-     which wipes the charts section and the tray too. Rebuild them from
-     the in-memory selection whenever they go missing. */
   function syncDom() {
     if (!$("#cx-charts")) buildCharts();
     if (selected.length) renderTray();
@@ -381,7 +358,7 @@
   function buildCharts() {
     var shell = $("#board .shell");
     if (!shell) return false;
-    if ($("#cx-charts")) return true; // already built
+    if ($("#cx-charts")) return true;
     var all = rows();
     if (!all.length) return false;
     var top = all.slice(0, TOP_N);
