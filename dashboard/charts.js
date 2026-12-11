@@ -141,10 +141,7 @@
       out.push('<text x="' + (L - 6) + '" y="' + (Y(p).toFixed(1) + 4) + '" class="cx-axis cx-axis-y">' + esc(money(Math.pow(10, p))) + "</text>");
     }
 
-    // The fitted size curve, in log10-log10 space: log10(mcap) = slope x
-    // log10(TVL) + intercept, with slope and intercept read from the shipped
-    // model (radar-6: slope 0.522, intercept log10 3.025). The old flat
-    // line (TVL x 0.25, slope 1) is gone with radar-4's base multiple.
+    // The fitted size curve, read from the shipped model (radar-7: slope 0.522, intercept log10 3.025).
     var mm = window.RADAR.model || {};
     var s = mm.size_log_slope || 0.522;
     var c = (mm.size_log_intercept || 6.965) / Math.LN10;
@@ -199,6 +196,8 @@
         return ch.length + " — " + shown + (ch.length > 3 ? ", …" : "");
       }],
       ["Category multiple", function (r) { return mult(r.category_multiple); }],
+      ["Growth multiplier", function (r) { return mult(r.growth_multiplier); }],
+      ["Maturity multiplier", function (r) { return mult(r.maturity_multiplier); }],
       ["Chain multiplier", function (r) { return mult(r.chain_multiplier); }],
     ];
     return defs.map(function (d) {
@@ -382,7 +381,7 @@
       '<p class="cx-sub">Implied value against TVL, both on a log scale, for all ' + all.length + " board rows.</p>" +
       scatterSvg(all) +
       '<p class="cx-legend"><span class="cx-lg-w">●</span> Watchlist &nbsp; <span class="cx-lg-e">●</span> Early rows below the floor &nbsp; <span class="cx-lg-b">– –</span> Fitted size curve (slope ' + slopeTxt + ')</p>' +
-      '<p class="cx-sub">Dots above the line are lifted by category and chains; dots below it are discounted. The spread around the line is the model, not the size.</p></div>' +
+      '<p class="cx-sub">Dots above the line are lifted by the four factors — category, growth, maturity and chains; dots below it are discounted. The spread around the line is the model, not the size.</p></div>' +
       '<p class="cx-note">Charts are drawn from the same board data the page already ships — no extra source, no network.</p>';
     var controls = shell.querySelector(".controls");
     var panel = shell.querySelector(".panel");
