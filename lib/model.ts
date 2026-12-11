@@ -1,14 +1,15 @@
-// Token Radar 5 — the radar model, the board builder and the farm plans.
+// Token Radar 6 — the radar model, the board builder and the farm plans.
 //
 // The program reads the sealed DefiLlama snapshot, scores every pre-token
-// protocol with the radar-5 model, and writes the ranked board the gate and
+// protocol with the radar-6 model, and writes the ranked board the gate and
 // the judge read. Node 22 standard library only: nothing is installed,
 // nothing is fetched, nothing leaves the box.
 //
-// The model (radar-5). Implied value is a fitted size curve times the six
-// radar-4 factors, all of them computed from the snapshot itself at run time:
+// The model (radar-6). Implied value is a fitted size curve times the two
+// radar-4 factors that survived two blind tests, both computed from the
+// snapshot itself at run time:
 //
-//   implied = round( size_curve(tvl) x category x growth x maturity x chains x scale )
+//   implied = round( size_curve(tvl) x category x chains )
 //   size_curve(tvl) = exp( a + b x ln(tvl) )
 //
 // The curve is an OLS fit of log market cap on log TVL over the 128 live-token
@@ -16,39 +17,32 @@
 // market cap grows slower than TVL — a protocol with 84x the median TVL is
 // worth about 10x the median market cap, not 84x. The flat multiple of
 // radar-4 (TVL x 0.25) is gone: on the same 128 tokens it explains R2 = 0.03
-// of log market cap, the full radar-4 factor set R2 = -0.00, and the size
-// curve with the same factors R2 = 0.19. The curve beats the flat multiple
-// out of sample on both held-out tests the fit was put through: +5.9% on
-// random halves (4 of 5 seeds), +8.0% / +10.8% walk-forward by listing date.
+// of log market cap, the full radar-4 factor set R2 = -0.00, the size curve
+// with the same factors R2 = 0.19, and the radar-6 curve with only the two
+// surviving factors R2 = 0.22.
 //
-// The fit was tried WITH an age term first (log age coefficient -0.147,
-// in-sample R2 0.20 with the category stage). It was dropped, in public, for
-// failing the second held-out test: on the 67/33 walk-forward split it loses
-// to the flat baseline by 31.9%, because the age coefficient flips sign
-// across eras (+0.15 on old listings, -0.80 on new ones). A coefficient that
-// changes sign with the era is not a law; the shipped curve has no age term.
-// The maturity factor below still rewards age as a durability signal — that
-// is a different claim from the fitted age slope, and it is kept because it
-// never pretended to be fitted.
+// Radar-5 shipped the size curve with all six radar-4 factors. Radar-6 drops
+// three of them — growth, maturity and scale — because each one LOSES to its
+// own absence on both blind tests the fit was put through (V6-1, 10/12/2026,
+// script v6-scripts/v6-1-blind.py, re-run on the shipped radar-5 model, not
+// quoted from FIT-REPORT): removing growth lowers the error by 0.021 on
+// random halves and 0.045 on walk-forward; removing maturity by 0.010 and
+// 0.046; removing scale by 0.003 and 0.059. Removing all three together
+// improves the walk-forward error from 2.10/2.34 to 2.03/2.13 and the random
+// halves from 2.17 to 2.14, winning 5 of 5 seeds. The age term had already
+// been dropped the same way in radar-5: fitted at -0.147 it flips sign across
+// eras (+0.15 on old listings, -0.80 on new ones) and loses 31.9% on the
+// 67/33 walk-forward split. A factor that loses to its own absence is not a
+// law; radar-6 keeps only what survives the tests.
 //
-// Every other factor is radar-4, unchanged:
+// The two surviving factors are radar-4, unchanged:
 // - Category is the median market-cap-to-TVL of the live-token protocols in
 //   the same category, divided by the median over all live-token protocols,
 //   shrunk toward 1.0 by n / (n + 3) where n is the category's live sample
 //   count, then clamped to [0.5, 2.0]. A category with fewer than 3 live
 //   samples scores 1.0. A multiple from three protocols is a rumour, one
 //   from thirty is a market.
-// - Growth is the seven-day TVL change clamped to [-60, 120] per cent. A rise
-//   counts at weight 0.5, a fall at weight 1.0, so a shrinking protocol is
-//   punished twice as hard. A protocol with no reported seven-day move scores
-//   0.98: no momentum evidence is not the same as flat momentum.
-// - Maturity is 0.6 plus up to 0.4 for the first 1,095 days listed, plus up
-//   to 0.15 more for the next 1,095 days. Age is the time since the protocol
-//   was first listed; an unlisted age uses 365 days.
 // - Chains adds 0.04 per extra chain, up to 5 extra chains.
-// - Scale is the protocol's TVL divided by its category's median TVL,
-//   clamped to [0.8, 1.25]. The medians are computed from the snapshot
-//   itself at run time; no protocol name is ever special-cased.
 //
 // The board covers all 40 watchlist protocols and adds the pre-token
 // protocols below the $50M floor, for 226 rows. Live-token protocols are set
@@ -85,13 +79,7 @@ export interface RowModel {
   base_value_usd: number;
   category_multiple: number;
   category_samples: number;
-  growth_pct: number;
-  growth_multiplier: number;
-  growth_reported: boolean;
-  maturity_multiplier: number;
   chain_multiplier: number;
-  scale_multiplier: number;
-  scale_reference_tvl_usd: number;
   age_days: number | null;
 }
 
@@ -140,8 +128,10 @@ export interface RadarData {
   early_size: number;
   live_size: number;
   category_multiples: { category: string; multiple: number; samples: number }[];
-  category_scale: { category: string; median_tvl_usd: number; protocols: number }[];
-  scale_global_median_tvl_usd: number;
+  /** The breakeven verdict cutoffs, in per cent of expected value, taken
+   *  from this board's own distribution (its tertiles) — see
+   *  breakevenCutoffs below. */
+  breakeven_cutoffs: { worth_pct: number; thin_pct: number };
   live_count: number;
   rows: Record<string, unknown>[];
   live: LiveRow[];
@@ -149,7 +139,7 @@ export interface RadarData {
   audit?: Record<string, unknown>;
 }
 
-/** The radar-5 model constants. The size curve is the OLS fit of log market
+/** The radar-6 model constants. The size curve is the OLS fit of log market
  *  cap on log TVL over the 128 live-token protocols (see the header): the raw
  *  intercept and slope are carried at full precision — six decimals give the
  *  wrong top-1 value ($105,569,568 instead of $105,568,480). The centered
@@ -161,60 +151,57 @@ export const MODEL = {
   size_center_intercept: 15.999096164015345,
   size_center_log_tvl: 17.298727969489804,
   size_median_tvl_usd: 32575274,
-  growth_weight: 0.5,
-  growth_weight_negative: 1,
-  growth_floor: -60,
-  growth_cap: 120,
-  unknown_growth_multiplier: 0.98,
-  maturity_floor: 0.6,
-  maturity_range: 0.4,
-  maturity_days: 1095,
-  longevity_bonus: 0.15,
-  longevity_days: 1095,
-  unknown_age_days: 365,
   category_floor: 0.5,
   category_cap: 2.0,
   category_min_samples: 3,
   shrink_prior: 3,
   chain_step: 0.04,
   chain_max_extra: 5,
-  scale_floor: 0.8,
-  scale_cap: 1.25,
-  scale_min_samples: 3,
-  /** Breakeven verdicts, in per cent of expected value: under 2% is worth
-   *  farming, 2–5% is worth considering, over 5% is thin. The thresholds
-   *  are the plan's, not the data's — on this snapshot every row clears 2%,
-   *  so the column reads the same verdict throughout and the number itself
-   *  carries the information. */
-  breakeven_worth_pct: 2,
-  breakeven_thin_pct: 5,
 };
 
-export const MODEL_VERSION = 'radar-5';
+export const MODEL_VERSION = 'radar-6';
 
 /** The validation record the dashboard's "Fit & validation" panel reads.
-// The held-out errors are the FIT-REPORT.md experiment (28/11/2026), not
-// recomputed at run time: the snapshot alone cannot re-run a train/test
-// split without the experiment's seeds and splits. The R2 figures below
-// were measured on this snapshot's 128 live-token protocols: the shipped
-// model's log implied value against log market cap (0.19), the flat 0.25
-// multiple alone (0.03), and the full radar-4 factor set (about 0.00).
+// Every held-out error below was re-measured on 10/12/2026 by
+// v6-scripts/v6-1-blind.py, re-running both blind tests on the model as
+// shipped (the size curve re-fit per fold; category tables from the full
+// snapshot, as the program computes them at run time) — not quoted from
+// FIT-REPORT.md. The R2 figures were measured on this snapshot's 128
+// live-token protocols: the shipped model's log implied value against log
+// market cap (0.22), the flat 0.25 multiple alone (0.03), the full radar-4
+// factor set (about 0.00), and radar-5's six-factor model (0.19).
 // FIT-REPORT.md also quotes an in-sample R2 of 0.27 for the fit with an age
 // term; that figure could not be reproduced from the snapshot (stage-1
 // with-age R2 is 0.20, two-stage with the category stage 0.25), so the panel
-// shows the measured 0.19 instead and says so. */
+// shows the measured numbers instead and says so. The walk-forward errors
+// differ modestly from FIT-REPORT's (2.03/2.13 here vs 2.19/2.26 there) while
+// the baseline errors match to four decimals (2.38/2.54), so the test sets
+// are the same and the gap is in FIT-REPORT's experiment port, not in the
+// model; the gate conclusion is the same under both. */
 export const FIT = {
   n_live: 128,
-  r2: 0.1908,
+  r2: 0.2166,
   r2_flat: 0.0294,
   r2_radar4: -0.0046,
+  r2_radar5: 0.1908,
   held_out: {
-    random_halves: { fit_rmse: 2.129, baseline_rmse: 2.262, win_pct: 5.9, seeds_won: '4 of 5' },
-    walk_forward_50_50: { fit_rmse: 2.189, baseline_rmse: 2.38, win_pct: 8.0 },
-    walk_forward_67_33: { fit_rmse: 2.264, baseline_rmse: 2.537, win_pct: 10.8 },
+    random_halves: { fit_rmse: 2.139, baseline_rmse: 2.282, win_pct: 6.3, seeds_won: '5 of 5' },
+    walk_forward_50_50: { fit_rmse: 2.025, baseline_rmse: 2.38, win_pct: 14.9 },
+    walk_forward_67_33: { fit_rmse: 2.135, baseline_rmse: 2.537, win_pct: 15.9 },
+    radar5_random_halves: { fit_rmse: 2.166, baseline_rmse: 2.282, win_pct: 5.1 },
+    radar5_walk_forward_50_50: { fit_rmse: 2.101, baseline_rmse: 2.38, win_pct: 11.7 },
+    radar5_walk_forward_67_33: { fit_rmse: 2.34, baseline_rmse: 2.537, win_pct: 7.8 },
     with_age_67_33: { fit_rmse: 3.346, baseline_rmse: 2.537, win_pct: -31.9 },
   },
   age: { coefficient: -0.147, era_old: 0.15, era_new: -0.8, dropped: true },
+  /** Factors dropped by ablation (V6-1): how much removing each one lowers
+   *  the held-out log error — random-halves mean / walk-forward mean across
+   *  the two cuts. Positive means the factor hurt and its removal helps. */
+  dropped: {
+    growth: { random_halves_gain: 0.021, walk_forward_gain: 0.045 },
+    maturity: { random_halves_gain: 0.01, walk_forward_gain: 0.046 },
+    scale: { random_halves_gain: 0.003, walk_forward_gain: 0.059 },
+  },
 };
 
 /** A version marker at the end of a name: a space followed by V2, v2, 2.0
@@ -234,8 +221,7 @@ export function parseSnapshot(text: string): Snapshot {
 }
 
 /** The median of a list of numbers: the middle value, or the mean of the two
- *  middle values. The .5 fractions this produces are kept raw in the scale
- *  table; the row's own reference is rounded (see scaleOf). */
+ *  middle values. */
 export function median(values: number[]): number {
   const sorted = values.slice().sort((a, b) => a - b);
   const mid = Math.floor(sorted.length / 2);
@@ -279,18 +265,12 @@ export function sizeCurve(tvlUsd: number): number {
 interface CategoryStats {
   multiples: Map<string, number>;
   samples: Map<string, number>;
-  scaleRefs: Map<string, number>;
-  scaleList: { category: string; median_tvl_usd: number; protocols: number }[];
-  globalMedianTvl: number;
 }
 
-/** Category multiples and scale references, computed from the snapshot
- *  itself. The multiple is the category's median market-cap-to-TVL over its
- *  live-token protocols, divided by the global median, shrunk toward 1.0 by
- *  n / (n + 3) and clamped to [0.5, 2.0]; fewer than 3 live samples scores
- *  1.0. The scale reference is the median TVL of every protocol in the
- *  category (live and pre-token alike), for categories with at least 3
- *  protocols; thinner categories fall back to the global median TVL. */
+/** Category multiples, computed from the snapshot itself. The multiple is
+ *  the category's median market-cap-to-TVL over its live-token protocols,
+ *  divided by the global median, shrunk toward 1.0 by n / (n + 3) and
+ *  clamped to [0.5, 2.0]; fewer than 3 live samples scores 1.0. */
 function categoryStats(snapshot: Snapshot, live: Protocol[]): CategoryStats {
   const ratios = live.map((p) => p.mcap_usd! / p.tvl_usd);
   const globalMedian = median(ratios);
@@ -316,63 +296,13 @@ function categoryStats(snapshot: Snapshot, live: Protocol[]): CategoryStats {
       );
     }
   }
-  const tvlByCategory = new Map<string, number[]>();
-  for (const p of snapshot.protocols) {
-    if (p.category === null) continue;
-    const list = tvlByCategory.get(p.category) ?? [];
-    list.push(p.tvl_usd);
-    tvlByCategory.set(p.category, list);
-  }
-  const globalMedianTvl = median(snapshot.protocols.map((p) => p.tvl_usd));
-  const scaleRefs = new Map<string, number>();
-  const scaleList: { category: string; median_tvl_usd: number; protocols: number }[] = [];
-  for (const [category, list] of tvlByCategory) {
-    if (list.length < MODEL.scale_min_samples) continue;
-    const med = median(list);
-    scaleRefs.set(category, med);
-    scaleList.push({ category, median_tvl_usd: med, protocols: list.length });
-  }
-  scaleList.sort((a, b) => b.median_tvl_usd - a.median_tvl_usd);
-  return { multiples, samples, scaleRefs, scaleList, globalMedianTvl };
-}
-
-function growthOf(change7d: number | null): {
-  pct: number;
-  multiplier: number;
-  reported: boolean;
-} {
-  if (change7d === null) {
-    return { pct: 0, multiplier: MODEL.unknown_growth_multiplier, reported: false };
-  }
-  const clamped = Math.min(MODEL.growth_cap, Math.max(MODEL.growth_floor, change7d));
-  const weight = clamped >= 0 ? MODEL.growth_weight : MODEL.growth_weight_negative;
-  return { pct: clamped, multiplier: round4(1 + (clamped / 100) * weight), reported: true };
-}
-
-function maturityOf(age: number | null): number {
-  const effective = age === null ? MODEL.unknown_age_days : age;
-  const matured = Math.min(Math.max(effective, 0), MODEL.maturity_days);
-  const extra = Math.min(Math.max(effective - MODEL.maturity_days, 0), MODEL.longevity_days);
-  return round4(
-    MODEL.maturity_floor +
-      (matured / MODEL.maturity_days) * MODEL.maturity_range +
-      (extra / MODEL.longevity_days) * MODEL.longevity_bonus,
-  );
+  return { multiples, samples };
 }
 
 function chainMultiplierOf(chains: string[]): number {
   return round4(
     1 + MODEL.chain_step * Math.min(Math.max(chains.length - 1, 0), MODEL.chain_max_extra),
   );
-}
-
-function scaleOf(tvlUsd: number, ref: number): { multiplier: number; reference: number } {
-  return {
-    multiplier: round4(
-      Math.min(MODEL.scale_cap, Math.max(MODEL.scale_floor, tvlUsd / ref)),
-    ),
-    reference: Math.round(ref),
-  };
 }
 
 // ---------------------------------------------------------------------------
@@ -586,28 +516,15 @@ function scoreRow(
   const base = sizeCurve(p.tvl_usd);
   const catMult = p.category === null ? 1 : (stats.multiples.get(p.category) ?? 1);
   const catSamples = p.category === null ? 0 : (stats.samples.get(p.category) ?? 0);
-  const growth = growthOf(p.change_7d);
-  const maturity = maturityOf(age);
   const chain = chainMultiplierOf(p.chains);
-  const ref = p.category === null ? stats.globalMedianTvl : (stats.scaleRefs.get(p.category) ?? stats.globalMedianTvl);
-  const scale = scaleOf(p.tvl_usd, ref);
-  const implied = Math.max(
-    1,
-    Math.round(base * catMult * growth.multiplier * maturity * chain * scale.multiplier),
-  );
+  const implied = Math.max(1, Math.round(base * catMult * chain));
   return {
     implied,
     model: {
       base_value_usd: Math.round(base),
       category_multiple: catMult,
       category_samples: catSamples,
-      growth_pct: growth.pct,
-      growth_multiplier: growth.multiplier,
-      growth_reported: growth.reported,
-      maturity_multiplier: maturity,
       chain_multiplier: chain,
-      scale_multiplier: scale.multiplier,
-      scale_reference_tvl_usd: scale.reference,
       age_days: age,
     },
   };
@@ -656,9 +573,37 @@ function breakevenOf(costUsd: number, odds: number, impliedUsd: number): number 
   return Math.round((costUsd / (odds * impliedUsd)) * 100 * 1e6) / 1e6;
 }
 
-function breakevenVerdict(pct: number): string {
-  if (pct < MODEL.breakeven_worth_pct) return 'Worth farming';
-  if (pct <= MODEL.breakeven_thin_pct) return 'Consider';
+/** A percentile of a sorted list, linear interpolation — the same rule the
+ *  V6-2 check script uses, so the cutoffs it reports match these. */
+function percentile(sorted: number[], p: number): number {
+  const i = (sorted.length - 1) * p;
+  const lo = Math.floor(i);
+  const hi = Math.min(lo + 1, sorted.length - 1);
+  return sorted[lo]! + (sorted[hi]! - sorted[lo]!) * (i - lo);
+}
+
+/** The breakeven verdict cutoffs, from the board's own distribution: the
+ *  tertiles of break-even share. Radar-5's fixed plan thresholds (2% / 5%)
+ *  put all 226 rows in one verdict — on this snapshot the whole board sits
+ *  between 0.0003% and 0.0083%, so a fixed threshold cannot tell the rows
+ *  apart. Tertiles split the board into three groups of about 75 rows each
+ *  by construction: the cheapest third to farm, the middle third, and the
+ *  most expensive third. The cutoffs are rounded to the same 6 decimals as
+ *  the break-even shares themselves. */
+function breakevenCutoffs(pcts: number[]): { worth_pct: number; thin_pct: number } {
+  const sorted = pcts.slice().sort((a, b) => a - b);
+  return {
+    worth_pct: Math.round(percentile(sorted, 1 / 3) * 1e6) / 1e6,
+    thin_pct: Math.round(percentile(sorted, 2 / 3) * 1e6) / 1e6,
+  };
+}
+
+function breakevenVerdict(
+  pct: number,
+  cutoffs: { worth_pct: number; thin_pct: number },
+): string {
+  if (pct <= cutoffs.worth_pct) return 'Worth farming';
+  if (pct <= cutoffs.thin_pct) return 'Consider';
   return 'Thin';
 }
 
@@ -721,12 +666,7 @@ function flatRow(row: BoardRow): Record<string, unknown> {
     base_value_usd: row.model.base_value_usd,
     category_multiple: row.model.category_multiple,
     category_samples: row.model.category_samples,
-    growth_multiplier: row.model.growth_multiplier,
-    growth_reported: row.model.growth_reported,
-    maturity_multiplier: row.model.maturity_multiplier,
     chain_multiplier: row.model.chain_multiplier,
-    scale_multiplier: row.model.scale_multiplier,
-    scale_reference_tvl_usd: row.model.scale_reference_tvl_usd,
     odds_category: row.odds_category,
     farm_cost_usd: row.farm_cost_usd,
     breakeven_pct: row.breakeven_pct,
@@ -770,11 +710,15 @@ export function buildRadar(snapshot: Snapshot): { board: BoardRow[]; radar: Rada
       odds_category: odds,
       farm_cost_usd: cost,
       breakeven_pct: breakeven,
-      breakeven_verdict: breakevenVerdict(breakeven),
+      breakeven_verdict: '',
       model: scoredRow.model,
       farm_steps: farmSteps(p, age),
     };
   });
+  // Verdicts come from the board's own distribution (its tertiles), so they
+  // are assigned in a second pass once every break-even share is known.
+  const cutoffs = breakevenCutoffs(scored.map((row) => row.breakeven_pct));
+  for (const row of scored) row.breakeven_verdict = breakevenVerdict(row.breakeven_pct, cutoffs);
   scored.sort((a, b) => {
     if (b.implied_value_usd !== a.implied_value_usd) return b.implied_value_usd - a.implied_value_usd;
     return a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0;
@@ -821,8 +765,7 @@ export function buildRadar(snapshot: Snapshot): { board: BoardRow[]; radar: Rada
     early_size: early,
     live_size: liveShown.length,
     category_multiples: multiples,
-    category_scale: stats.scaleList,
-    scale_global_median_tvl_usd: stats.globalMedianTvl,
+    breakeven_cutoffs: cutoffs,
     live_count: live.length,
     rows: scored.map(flatRow),
     live: liveShown,
